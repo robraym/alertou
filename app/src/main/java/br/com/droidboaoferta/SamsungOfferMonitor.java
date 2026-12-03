@@ -168,7 +168,7 @@ final class SamsungOfferMonitor {
                 .setSmallIcon(R.drawable.ic_notification_offer)
                 .setContentTitle(offer.getDisplayTitle()).setContentText(explanation)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(explanation))
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setSound(AlertSoundController.getSoundUri(context))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true).setContentIntent(pendingIntent);
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null || !ProductNotificationLimiter.post(context, offer, builder.build())) return;

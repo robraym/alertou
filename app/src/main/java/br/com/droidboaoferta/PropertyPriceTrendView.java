@@ -15,7 +15,6 @@ import java.util.Locale;
 final class PropertyPriceTrendView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint previousReferenceDot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final NumberFormat currency = CurrencyTextFormatter.displayFormatter();
@@ -26,11 +25,10 @@ final class PropertyPriceTrendView extends View {
         super(context);
         setMinimumHeight(dp(210));
         currency.setMaximumFractionDigits(0);
-        line.setColor(context.getColor(R.color.action_blue));
-        line.setStrokeWidth(dp(3));
+        line.setColor(AccentColorController.getPrimaryColor(context));
+        line.setStrokeWidth(getResources().getDisplayMetrics().density * 1.5f);
         line.setStyle(Paint.Style.STROKE);
-        dot.setColor(context.getColor(R.color.action_green));
-        previousReferenceDot.setColor(context.getColor(R.color.action_blue));
+        dot.setColor(AccentColorController.getPrimaryColor(context));
         label.setColor(context.getColor(R.color.text_secondary));
         label.setTextSize(dp(11));
         label.setTextAlign(Paint.Align.CENTER);
@@ -74,15 +72,20 @@ final class PropertyPriceTrendView extends View {
             }
         }
         canvas.drawPath(path, line);
-        int labelStep = Math.max(1, (int) Math.ceil(points.size() / 4d));
+        float[] xs = new float[points.size()], ys = new float[points.size()];
+        double[] values = new double[points.size()];
+        String[] texts = new String[points.size()];
         for (int index = 0; index < points.size(); index++) {
             PropertyHistoryPoint point = points.get(index);
             float x = xAt(index, left, right);
             float y = (float) (bottom - (point.getPrice() - minimum)
                     / (maximum - minimum) * (bottom - top));
-            canvas.drawCircle(x, y, dp(5),
-                    point.isPreviousReference() ? previousReferenceDot : dot);
-            if (index == 0 || index == points.size() - 1 || index % labelStep == 0) {
+            canvas.drawCircle(x, y, getResources().getDisplayMetrics().density * 2f, dot);
+            xs[index] = x;
+            ys[index] = y;
+            values[index] = point.getPrice();
+            texts[index] = currency.format(point.getPrice());
+            if (index == 0 || index == points.size() - 1) {
                 if (points.size() > 1 && index == 0) {
                     canvas.drawText(getContext().getString(R.string.property_history_chart_old_price),
                             x, y - dp(28), label);
@@ -90,10 +93,10 @@ final class PropertyPriceTrendView extends View {
                     canvas.drawText(getContext().getString(R.string.property_history_chart_new_price),
                             x, y - dp(28), label);
                 }
-                canvas.drawText(currency.format(point.getPrice()), x, y - dp(13), label);
                 canvas.drawText(date.format(point.getObservedAt()), x, bottom + dp(27), label);
             }
         }
+        HistoryChartLabels.draw(getContext(), canvas, label, xs, ys, values, texts);
     }
 
     private float xAt(int index, float left, float right) {

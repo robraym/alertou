@@ -412,6 +412,14 @@
     <string name="alert_sound_custom_section">Seus sons</string>
     <string name="alert_sound_builtin_section">Sons do Alertou</string>
     <string name="alert_sound_signature">Alertou Assinatura</string>
+    <string name="alert_sound_cristal">Marimba</string>
+    <string name="alert_sound_sino">Sino</string>
+    <string name="alert_sound_destaque">Digital</string>
+    <string name="alert_sound_oportunidade">Acorde</string>
+    <string name="alert_sound_gota">Gota</string>
+    <string name="alert_sound_toque_duplo">Batidas</string>
+    <string name="alert_sound_suave">Suave</string>
+    <string name="alert_sound_centelha">Faísca</string>
     <string name="alert_sound_offer_found">Oferta Encontrada</string>
     <string name="alert_sound_green_breeze">Brisa Verde</string>
     <string name="alert_sound_price_drop">Pingo de Preço</string>

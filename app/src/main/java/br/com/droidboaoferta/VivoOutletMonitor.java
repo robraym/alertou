@@ -274,7 +274,6 @@ final class VivoOutletMonitor {
                 .setContentText(explanation)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(explanation))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setSound(AlertSoundController.getSoundUri(context))
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
         NotificationManager manager = (NotificationManager) context.getSystemService(

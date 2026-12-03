@@ -32,8 +32,8 @@ class PercentageTrendView extends View {
 
     PercentageTrendView(Context context) {
         super(context);
-        line.setColor(context.getColor(R.color.action_blue));
-        line.setStrokeWidth(dp(3));
+        line.setColor(AccentColorController.getPrimaryColor(context));
+        line.setStrokeWidth(getResources().getDisplayMetrics().density * 1.5f);
         line.setStyle(Paint.Style.STROKE);
         dot.setColor(AccentColorController.getPrimaryColor(context));
         label.setColor(context.getColor(R.color.text_secondary));
@@ -58,26 +58,34 @@ class PercentageTrendView extends View {
             if (Double.isFinite(points.get(i).getValue())) { if (first < 0) first = i; last = i; }
         }
         if (first < 0) return;
-        for (Point point : points) {
+        for (int i = 0; i < points.size(); i++) {
+            Point point = points.get(i);
             if (!Double.isFinite(point.getValue())) continue;
             minimum = Math.min(minimum, point.getValue());
             maximum = Math.max(maximum, point.getValue());
         }
-        if (Double.compare(maximum, minimum) == 0) { maximum += .1d; minimum -= .1d; }
+        if (minimum == maximum) { maximum += .1d; minimum -= .1d; }
         path.reset();
         boolean connected = false;
+        float[] xs = new float[points.size()], ys = new float[points.size()];
+        double[] values = new double[points.size()];
+        String[] texts = new String[points.size()];
         for (int index = 0; index < points.size(); index++) {
             Point point = points.get(index);
+            values[index] = point.getValue();
             if (!Double.isFinite(point.getValue())) { connected = false; continue; }
             float x = points.size() == 1 ? (left + right) / 2f : left + (right - left) * index / (points.size() - 1f);
             float y = (float) (bottom - (point.getValue() - minimum) * (bottom - top) / (maximum - minimum));
             if (!connected) path.moveTo(x, y); else path.lineTo(x, y);
             connected = true;
-            canvas.drawCircle(x, y, dp(5), dot);
-            canvas.drawText(number.format(point.getValue()) + "%", x, y - dp(12), label);
+            canvas.drawCircle(x, y, getResources().getDisplayMetrics().density * 2f, dot);
+            xs[index] = x;
+            ys[index] = y;
+            texts[index] = number.format(point.getValue()) + "%";
             if (index == first || index == last) canvas.drawText(date.format(point.getObservedAt()), x, bottom + dp(24), label);
         }
         canvas.drawPath(path, line);
+        HistoryChartLabels.draw(getContext(), canvas, label, xs, ys, values, texts);
     }
 
     private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + .5f); }

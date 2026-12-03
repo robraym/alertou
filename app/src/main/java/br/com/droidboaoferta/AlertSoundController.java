@@ -31,6 +31,8 @@ final class AlertSoundController {
 
     private static final String PREFS = "app_preferences";
     private static final String ALERT_SOUND = "alert_sound";
+    private static final String ALERT_VOLUME = "alert_volume";
+    private static final int DEFAULT_ALERT_VOLUME = 72;
     private static final String CLOUD_ALERT_SOUND = "alert_sound_cloud";
     private static final String CUSTOM_SOUND_LIST = "alert_sound_custom_list";
     private static final String LEGACY_CUSTOM_SOUND_NAME = "alert_sound_custom_name";
@@ -48,54 +50,21 @@ final class AlertSoundController {
 
     private static final String[] KEYS = {
             DEFAULT_SOUND,
-            "oferta_encontrada",
-            "brisa_verde",
-            "pingo_de_preco",
-            "valeu_a_pena",
-            "cupom_suave",
-            "preco_caiu",
-            "toque_verde",
-            "oferta_flash",
-            "achado_bom",
-            "sinal_de_preco",
-            "ping_promocao",
-            "desconto_leve",
-            "alerta_macio",
-            "boa_compra"
+            "alert_cristal", "alert_sino", "alert_destaque", "alert_oportunidade",
+            "alert_gota", "alert_toque_duplo", "alert_suave", "alert_centelha"
     };
     private static final int[] LABELS = {
             R.string.alert_sound_signature,
-            R.string.alert_sound_offer_found,
-            R.string.alert_sound_green_breeze,
-            R.string.alert_sound_price_drop,
-            R.string.alert_sound_worth_it,
-            R.string.alert_sound_soft_coupon,
-            R.string.alert_sound_price_dropped,
-            R.string.alert_sound_green_tone,
-            R.string.alert_sound_flash_offer,
-            R.string.alert_sound_good_find,
-            R.string.alert_sound_price_signal,
-            R.string.alert_sound_promo_ping,
-            R.string.alert_sound_light_discount,
-            R.string.alert_sound_soft_alert,
-            R.string.alert_sound_good_buy
+            R.string.alert_sound_cristal, R.string.alert_sound_sino,
+            R.string.alert_sound_destaque, R.string.alert_sound_oportunidade,
+            R.string.alert_sound_gota, R.string.alert_sound_toque_duplo,
+            R.string.alert_sound_suave, R.string.alert_sound_centelha
     };
     private static final int[] RAW_RESOURCES = {
             R.raw.alertou_assinatura,
-            R.raw.oferta_encontrada,
-            R.raw.brisa_verde,
-            R.raw.pingo_de_preco,
-            R.raw.valeu_a_pena,
-            R.raw.cupom_suave,
-            R.raw.preco_caiu,
-            R.raw.toque_verde,
-            R.raw.oferta_flash,
-            R.raw.achado_bom,
-            R.raw.sinal_de_preco,
-            R.raw.ping_promocao,
-            R.raw.desconto_leve,
-            R.raw.alerta_macio,
-            R.raw.boa_compra
+            R.raw.alert_cristal, R.raw.alert_sino, R.raw.alert_destaque,
+            R.raw.alert_oportunidade, R.raw.alert_gota, R.raw.alert_toque_duplo,
+            R.raw.alert_suave, R.raw.alert_centelha
     };
     private static final Set<String> VALID_KEYS = new HashSet<>(Arrays.asList(KEYS));
     private static MediaPlayer samsungAlertPlayer;
@@ -311,43 +280,38 @@ final class AlertSoundController {
         return RAW_RESOURCES[index];
     }
 
-    static Uri getSoundUri(Context context) {
-        return getSoundUri(context, getSavedSound(context));
+    static int getSavedVolume(Context context) {
+        return prefs(context).getInt(ALERT_VOLUME, DEFAULT_ALERT_VOLUME);
     }
 
-    static Uri getSoundUri(Context context, String sound) {
-        if (isCustomSound(sound)) {
-            return AlertSoundProvider.getUri(context, sound);
-        }
-        return new Uri.Builder()
-                .scheme("android.resource")
-                .authority(context.getPackageName())
-                .appendPath("raw")
-                .appendPath(normalizeBuiltIn(sound))
-                .build();
+    static void saveVolume(Context context, int volume) {
+        prefs(context).edit().putInt(ALERT_VOLUME, volume).apply();
     }
 
-    static void playSelectedSound(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return;
-        }
-        Context appContext = context.getApplicationContext();
+    static MediaPlayer createSoundPlayer(Context context, String sound) {
+        float volume = getSavedVolume(context) / 100f;
         AudioAttributes attributes = new AudioAttributes.Builder()
-                // Keep the selected alert audible in silent/vibrate mode, at alarm volume.
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
+        MediaPlayer player = isCustomSound(sound)
+                ? MediaPlayer.create(context, AlertSoundProvider.getUri(context, sound),
+                        null, attributes, 0)
+                : MediaPlayer.create(context, getRawResource(sound), attributes, 0);
+        if (player != null) {
+            player.setVolume(volume, volume);
+        }
+        return player;
+    }
+
+    static void playSelectedSound(Context context) {
+        Context appContext = context.getApplicationContext();
         try {
             if (samsungAlertPlayer != null) {
                 samsungAlertPlayer.release();
+                samsungAlertPlayer = null;
             }
-            MediaPlayer player = MediaPlayer.create(
-                    appContext,
-                    getSoundUri(appContext),
-                    null,
-                    attributes,
-                    0
-            );
+            MediaPlayer player = createSoundPlayer(appContext, getSavedSound(appContext));
             if (player == null) {
                 return;
             }

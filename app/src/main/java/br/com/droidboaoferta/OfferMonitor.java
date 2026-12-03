@@ -370,7 +370,6 @@ final class OfferMonitor implements TelegramClientManager.MessageListener {
                 .setContentText(explanation)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(explanation))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setSound(AlertSoundController.getSoundUri(appContext))
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
 

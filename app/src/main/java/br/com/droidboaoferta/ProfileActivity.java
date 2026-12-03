@@ -111,9 +111,9 @@ public class ProfileActivity extends AlertouActivity implements TelegramClientMa
     private TextView samsungDiscountOfferIntervalSummary;
     private LinearLayout accountCard;
     private MediaPlayer alertSoundPreview;
+    private String alertSoundPreviewKey;
     private Dialog alertSoundDialog;
     private ActivityResultLauncher<Intent> alertSoundPickerLauncher;
-    private float alertSoundPreviewVolume = 0.72f;
     private boolean alertSoundDialogWasOpenWhenPicking;
 
     @Override
@@ -2243,6 +2243,7 @@ public class ProfileActivity extends AlertouActivity implements TelegramClientMa
         dialog.setContentView(content);
         dialog.setOnDismissListener(value -> {
             if (alertSoundDialog == dialog) {
+                releaseAlertSoundPreview();
                 alertSoundDialog = null;
             }
         });
@@ -2267,15 +2268,11 @@ public class ProfileActivity extends AlertouActivity implements TelegramClientMa
 
     private void playAlertSoundPreview(String sound) {
         releaseAlertSoundPreview();
-        if (AlertSoundController.isCustomSound(sound)) {
-            alertSoundPreview = MediaPlayer.create(this, AlertSoundController.getSoundUri(this, sound));
-        } else {
-            alertSoundPreview = MediaPlayer.create(this, AlertSoundController.getRawResource(sound));
-        }
+        alertSoundPreview = AlertSoundController.createSoundPlayer(this, sound);
         if (alertSoundPreview == null) {
             return;
         }
-        alertSoundPreview.setVolume(alertSoundPreviewVolume, alertSoundPreviewVolume);
+        alertSoundPreviewKey = sound;
         alertSoundPreview.setOnCompletionListener(player -> releaseAlertSoundPreview());
         alertSoundPreview.start();
     }
@@ -2287,6 +2284,7 @@ public class ProfileActivity extends AlertouActivity implements TelegramClientMa
         alertSoundPreview.setOnCompletionListener(null);
         alertSoundPreview.release();
         alertSoundPreview = null;
+        alertSoundPreviewKey = null;
     }
 
     private LinearLayout createDialogOption(String text, boolean selected) {
@@ -2458,21 +2456,51 @@ public class ProfileActivity extends AlertouActivity implements TelegramClientMa
         icon.setImageResource(R.drawable.ic_volume_preview);
         icon.setColorFilter(AccentColorController.getPrimaryColor(this));
         icon.setPadding(0, 0, dp(10), 0);
+        icon.setOnClickListener(view ->
+                playAlertSoundPreview(AlertSoundController.getSavedSound(this)));
+        icon.setFocusable(true);
         icon.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(28)));
 
         SeekBar volume = new SeekBar(this);
         volume.setMax(100);
-        volume.setProgress(Math.round(alertSoundPreviewVolume * 100f));
+        volume.setProgress(AlertSoundController.getSavedVolume(this));
         volume.setLayoutParams(new LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 1f));
+        final float[] touchStartX = new float[1];
+        final boolean[] moved = new boolean[1];
+        final int touchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        volume.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    touchStartX[0] = event.getX();
+                    moved[0] = false;
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (Math.abs(event.getX() - touchStartX[0]) > touchSlop) {
+                        moved[0] = true;
+                    }
+                    break;
+            }
+            return false;
+        });
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                alertSoundPreviewVolume = Math.max(0f, Math.min(1f, progress / 100f));
-                if (alertSoundPreview != null) {
-                    alertSoundPreview.setVolume(alertSoundPreviewVolume, alertSoundPreviewVolume);
+                if (!fromUser || progress == AlertSoundController.getSavedVolume(ProfileActivity.this)) {
+                    return;
+                }
+                AlertSoundController.saveVolume(ProfileActivity.this, progress);
+                if (!moved[0]) {
+                    return;
+                }
+                String selected = AlertSoundController.getSavedSound(ProfileActivity.this);
+                if (alertSoundPreview == null || !selected.equals(alertSoundPreviewKey)) {
+                    playAlertSoundPreview(selected);
+                } else {
+                    float level = progress / 100f;
+                    alertSoundPreview.setVolume(level, level);
                 }
             }
 

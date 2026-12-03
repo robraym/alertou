@@ -97,7 +97,7 @@ final class MeliuzCashbackMonitor {
                     .setContentTitle(store.optString("name") + " · Méliuz")
                     .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                     .setContentIntent(openApp).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setSound(AlertSoundController.getSoundUri(context)).build());
+                    .build());
             AlertSoundController.playSelectedSound(context);
         } catch (RuntimeException denied) {
             // Notification permission does not invalidate a successful cashback read.
