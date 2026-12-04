@@ -1031,17 +1031,20 @@ public class MainActivity extends AlertouActivity {
             LinearLayout metaLine = new LinearLayout(this);
             metaLine.setGravity(Gravity.CENTER_VERTICAL);
             metaLine.setPadding(0, dp(2), 0, 0);
+            int metaColor = latest.getRate() >= interest.getMinimumTreasuryRate()
+                    ? AccentColorController.getPrimaryColor(this)
+                    : getColor(R.color.text_secondary);
             TextView time = new TextView(this);
             time.setText(new SimpleDateFormat("HH:mm", new Locale("pt", "BR"))
                     .format(new java.util.Date(latest.getObservedAt())));
-            time.setTextColor(getColor(R.color.text_secondary));
+            time.setTextColor(metaColor);
             time.setTextSize(11.5f);
             time.setSingleLine(true);
             metaLine.addView(time);
             TextView threshold = new TextView(this);
             threshold.setText("• " + getString(R.string.treasury_direct_alert_threshold,
                     formatTreasuryRate(interest.getMinimumTreasuryRate())));
-            threshold.setTextColor(getColor(R.color.text_secondary));
+            threshold.setTextColor(metaColor);
             threshold.setTextSize(11.5f);
             threshold.setSingleLine(true);
             threshold.setPadding(dp(4), 0, 0, 0);
