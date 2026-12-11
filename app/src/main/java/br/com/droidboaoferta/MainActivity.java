@@ -1433,6 +1433,22 @@ public class MainActivity extends AlertouActivity {
             headerText.addView(summaryLine, summaryLineParams);
         }
 
+        if (productSection && !offers.isEmpty()) {
+            long latestOfferAt = 0L;
+            for (ObservedOffer offer : offers) {
+                latestOfferAt = Math.max(latestOfferAt, offer.getObservedAt());
+            }
+            TextView latestOfferTime = new TextView(this);
+            latestOfferTime.setText(formatCompactCheckTime(latestOfferAt));
+            latestOfferTime.setTextColor(getColor(R.color.text_secondary));
+            latestOfferTime.setTextSize(11.5f);
+            latestOfferTime.setIncludeFontPadding(false);
+            LinearLayout.LayoutParams latestTimeParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            latestTimeParams.topMargin = dp(3);
+            headerText.addView(latestOfferTime, latestTimeParams);
+        }
+
         header.addView(headerText, new LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1935,20 +1951,22 @@ public class MainActivity extends AlertouActivity {
         long officialUpdatedAt = TreasuryDirectMonitor.getOfficialUpdatedAt(this);
         long lastAttemptAt = TreasuryDirectMonitor.getLastAttemptAt(this);
         String lastAttempt = lastAttemptAt <= 0L ? "" : formatCompactCheckTime(lastAttemptAt);
-        if (!lastAttempt.isEmpty() && TreasuryDirectMonitor.didLastAttemptFail(this)) {
-            lastAttempt += "\n" + getString(R.string.app_status_source_error);
-        }
+        String failure = !lastAttempt.isEmpty() && TreasuryDirectMonitor.didLastAttemptFail(this)
+                ? getString(R.string.app_status_source_error) : "";
         if (officialUpdatedAt > 0L) {
             String official = getString(R.string.treasury_direct_official_updated,
                     new SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", new Locale("pt", "BR"))
                             .format(new java.util.Date(officialUpdatedAt)));
-            return lastAttempt.isEmpty() ? official : lastAttempt + "\n" + official;
+            return official + (failure.isEmpty() ? "" : "\n" + failure)
+                    + (lastAttempt.isEmpty() ? "" : "\n" + lastAttempt);
         }
         long lastCheckAt = lastAttemptAt > 0L ? lastAttemptAt
                 : TreasuryDirectMonitor.getLastCheckAt(this);
         if (lastCheckAt <= 0L) return getString(R.string.property_alerts_status_empty);
-        return appendCheckDuration(lastAttempt.isEmpty() ? formatCompactCheckTime(lastCheckAt) : lastAttempt,
+        String check = appendCheckDuration(lastAttempt.isEmpty()
+                        ? formatCompactCheckTime(lastCheckAt) : lastAttempt,
                 TreasuryDirectMonitor.getLastCheckDurationMillis(this));
+        return failure.isEmpty() ? check : failure + "\n" + check;
     }
 
     private String getTreasuryMarketStatus() {
