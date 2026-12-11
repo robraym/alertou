@@ -39,6 +39,12 @@ public class OfferRepositoryTest {
         assertEquals(8, offers.size());
         assertEquals(3, offers.stream().filter(o -> o.getInterest().equals("Echo Spot")).count());
         assertFalse(offers.stream().anyMatch(o -> o.getInterest().equals("Echo Spot") && o.getPrice() > 328));
+        List<ObservedOffer> visible = repository.keepOffersPerProduct(offers,
+                ProductNotificationLimiter.MAX_PER_PRODUCT);
+        assertEquals(6, visible.size());
+        assertEquals(1, visible.stream().filter(o -> o.getInterest().equals("Echo Spot")).count());
+        assertEquals(326, visible.stream().filter(o -> o.getInterest().equals("Echo Spot"))
+                .findFirst().get().getPrice(), 0.001);
     }
     @Test public void eachSavedOfferIsPublishedBeforeItsSourceFinishesTheBatch() {
         SharedPreferences preferences = TestPreferences.create();
@@ -78,6 +84,57 @@ public class OfferRepositoryTest {
         repository.restoreTrashed(product.getId());
         assertTrue(repository.getTrashed().isEmpty());
         assertEquals(2, repository.getRecentForValidation().size());
+    }
+
+    @Test public void trashingOneVisibleProductAlsoRemovesItsHiddenCandidates() {
+        OfferRepository repository = new OfferRepository(TestPreferences.create());
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 3; i++) {
+            repository.add(new ObservedOffer(7L, "Echo Spot", "Fonte " + i,
+                    327 + i, 400, now - i, "https://example.com/echo/" + i));
+        }
+        ObservedOffer unrelated = offer(9);
+        repository.add(unrelated);
+        List<ObservedOffer> visible = repository.keepOffersPerProduct(
+                repository.getRecentForValidation(), ProductNotificationLimiter.MAX_PER_PRODUCT);
+        ObservedOffer selected = visible.stream().filter(o -> o.getInterest().equals("Echo Spot"))
+                .findFirst().get();
+
+        assertTrue(repository.trashDisplayedRecent(java.util.Collections.singletonList(selected)));
+        assertEquals(1, repository.getRecentForValidation().size());
+        assertEquals(unrelated.getId(), repository.getRecentForValidation().get(0).getId());
+        assertEquals(3, repository.getTrashed().size());
+        repository.add(selected);
+        assertEquals(1, repository.getRecentForValidation().size());
+    }
+
+    @Test public void swipingOneProductToTrashAlsoRemovesItsHiddenCandidates() {
+        OfferRepository repository = new OfferRepository(TestPreferences.create());
+        long now = System.currentTimeMillis();
+        repository.add(new ObservedOffer(7L, "Echo Spot", "Fonte 1", 327, 400,
+                now, "https://example.com/echo/1"));
+        repository.add(new ObservedOffer(7L, "Echo Spot", "Fonte 2", 328, 400,
+                now - 1, "https://example.com/echo/2"));
+
+        repository.trash(repository.getRecentForValidation().stream()
+                .filter(o -> o.getPrice() == 327).findFirst().get().getId());
+
+        assertTrue(repository.getRecentForValidation().isEmpty());
+        assertEquals(2, repository.getTrashed().size());
+    }
+
+    @Test public void refreshingTrashedStoreProductDoesNotRestoreIt() {
+        OfferRepository repository = new OfferRepository(TestPreferences.create());
+        ObservedOffer product = storeOffer("kabum|7|123", "Galaxy S25", 3999,
+                System.currentTimeMillis());
+        repository.add(product);
+        repository.trash(product.getId());
+
+        repository.refreshStoreProduct(product);
+        repository.add(product);
+
+        assertTrue(repository.getRecentForValidation().isEmpty());
+        assertEquals(1, repository.getTrashed().size());
     }
 
     @Test public void confirmationPreservesDisplayedOfferEvenIfConcurrentUpdateRemovedIt() {

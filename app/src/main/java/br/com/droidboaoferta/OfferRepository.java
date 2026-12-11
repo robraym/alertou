@@ -23,6 +23,7 @@ final class OfferRepository {
     private static final String KEY_TRASHED_OFFERS = "trashed_offers";
     private static final String KEY_PROCESSED_MESSAGES = "processed_messages";
     private static final int MAX_NON_PROPERTY_OFFERS = 30;
+    private static final int MAX_STORED_OFFERS_PER_PRODUCT = 3;
     private static final int MAX_PROCESSED_MESSAGES = 500;
 
     private final Context context;
@@ -68,6 +69,7 @@ final class OfferRepository {
             if (context != null && new OfferInvalidationRepository(context).isInvalidated(offer)) {
                 return;
             }
+            if (isTrashedProductOffer(offer)) return;
             List<ObservedOffer> offers = new ArrayList<>(getRecentForValidation());
             ObservedOffer newest = offer;
             for (ObservedOffer item : offers) {
@@ -129,6 +131,7 @@ final class OfferRepository {
             if (context != null && new OfferInvalidationRepository(context).isInvalidated(current)) {
                 return;
             }
+            if (isTrashedProductOffer(current)) return;
             List<ObservedOffer> offers = new ArrayList<>(getRecentForValidation());
             ObservedOffer stored = null;
             for (ObservedOffer item : offers) {
@@ -420,10 +423,11 @@ final class OfferRepository {
 
     void trash(String id) {
         synchronized (OfferStorage.LOCK) {
-            if (moveOffer(id, KEY_OFFERS, KEY_TRASHED_OFFERS)) {
-                long changedAt = System.currentTimeMillis();
-                CloudSyncStore.rememberRecentChanged(context, changedAt);
-                CloudSyncStore.rememberTrashChanged(context, changedAt);
+            for (ObservedOffer offer : readOffers(KEY_OFFERS)) {
+                if (offer.getId().equals(id)) {
+                    trashDisplayedRecent(Collections.singletonList(offer));
+                    return;
+                }
             }
         }
     }
@@ -467,11 +471,20 @@ final class OfferRepository {
         synchronized (OfferStorage.LOCK) {
             if (displayed == null || displayed.isEmpty()) return false;
             java.util.Map<String, ObservedOffer> targets = new java.util.LinkedHashMap<>();
-            for (ObservedOffer offer : displayed) targets.put(offer.getId(), offer);
+            Set<String> selectedProducts = new HashSet<>();
+            for (ObservedOffer offer : displayed) {
+                targets.put(offer.getId(), offer);
+                if (!isPropertyOffer(offer) && !offer.getId().startsWith("coupon|")) {
+                    selectedProducts.add(normalize(offer.getInterest()));
+                }
+            }
             List<ObservedOffer> remaining = new ArrayList<>();
             Set<String> movedRecentIds = new HashSet<>();
             for (ObservedOffer offer : readOffers(KEY_OFFERS)) {
-                if (targets.containsKey(offer.getId())) {
+                boolean sameSelectedProduct = !isPropertyOffer(offer)
+                        && !offer.getId().startsWith("coupon|")
+                        && selectedProducts.contains(normalize(offer.getInterest()));
+                if (targets.containsKey(offer.getId()) || sameSelectedProduct) {
                     // Prefer the latest stored version when the selected offer still exists.
                     targets.put(offer.getId(), offer);
                     movedRecentIds.add(offer.getId());
@@ -583,18 +596,19 @@ final class OfferRepository {
         OfferLinkValidationStore validation = new OfferLinkValidationStore(context);
         long now = System.currentTimeMillis();
         recent.removeIf(offer -> !OfferEligibility.canDisplay(offer, now) || !validation.canDisplay(offer));
-        return keepOffersPerProduct(recent);
+        return keepOffersPerProduct(recent, ProductNotificationLimiter.MAX_PER_PRODUCT);
     }
 
     List<ObservedOffer> getRecentForValidation() {
         List<ObservedOffer> recent = keepNewestStoredProducts(new ArrayList<>(readOffers(KEY_OFFERS)));
         long now = System.currentTimeMillis();
         recent.removeIf(offer -> !OfferEligibility.canDisplay(offer, now));
-        return keepOffersPerProduct(recent);
+        // Preserve the existing three candidates while saving and validating new offers.
+        return keepOffersPerProduct(recent, MAX_STORED_OFFERS_PER_PRODUCT);
     }
 
-    /** A product has at most three visible offers, including stores and Telegram together. */
-    private List<ObservedOffer> keepOffersPerProduct(List<ObservedOffer> offers) {
+    /** Chooses the lowest priced offers across stores and Telegram for each product. */
+    List<ObservedOffer> keepOffersPerProduct(List<ObservedOffer> offers, int limit) {
         List<ObservedOffer> retained = new ArrayList<>();
         Map<String, Integer> counts = new HashMap<>();
         List<ObservedOffer> ordered = new ArrayList<>(offers);
@@ -607,7 +621,7 @@ final class OfferRepository {
             }
             String product = normalize(offer.getInterest());
             int count = counts.containsKey(product) ? counts.get(product) : 0;
-            if (count >= ProductNotificationLimiter.MAX_PER_PRODUCT) continue;
+            if (count >= limit) continue;
             counts.put(product, count + 1);
             retained.add(offer);
         }
@@ -675,6 +689,14 @@ final class OfferRepository {
         if (offer == null) return false;
         String id = offer.getId();
         return id.startsWith("property|") || PropertyMarketReferenceSettings.isReference(offer);
+    }
+
+    private boolean isTrashedProductOffer(ObservedOffer offer) {
+        if (isPropertyOffer(offer) || offer.getId().startsWith("coupon|")) return false;
+        for (ObservedOffer trashed : readOffers(KEY_TRASHED_OFFERS)) {
+            if (trashed.getId().equals(offer.getId())) return true;
+        }
+        return false;
     }
 
     private List<ObservedOffer> sortByObservedAt(List<ObservedOffer> offers) {

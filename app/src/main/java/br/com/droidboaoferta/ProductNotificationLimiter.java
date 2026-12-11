@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** One shared product budget for Telegram and every store monitor. */
 final class ProductNotificationLimiter {
-    static final int MAX_PER_PRODUCT = 3;
+    static final int MAX_PER_PRODUCT = 1;
     private static final long PROMOTION_WINDOW_MS = 12L * 60 * 60 * 1000;
     private static final String PRODUCT = "alertou_product";
     private static final String OFFER_ID = "alertou_offer_id";
@@ -19,8 +19,8 @@ final class ProductNotificationLimiter {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null || !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
         synchronized (OfferStorage.LOCK) {
-            // A lista visível é a autoridade: ofertas descartadas pelo limite das
-            // três melhores, invalidadas ou substituídas não podem notificar.
+            // A lista visível é a autoridade: ofertas que não são a melhor do
+            // produto, invalidadas ou substituídas não podem notificar.
             boolean visible = false;
             java.util.Set<String> visibleIds = new java.util.HashSet<>();
             for (ObservedOffer item : new OfferRepository(context).getRecent()) {
@@ -28,8 +28,8 @@ final class ProductNotificationLimiter {
                 if (item.getId().equals(offer.getId())) visible = true;
             }
             String product = OfferTextParser.normalize(offer.getInterest());
-            // Migrate old per-message notifications; the three stable slots below are shared
-            // by all sources and also prevent accumulation across price changes or restarts.
+            // Migrate old notifications; one stable slot is shared by all sources
+            // and prevents accumulation across price changes or restarts.
             for (StatusBarNotification active : manager.getActiveNotifications()) {
                 Notification old = active.getNotification();
                 CharSequence title = old.extras.getCharSequence(Notification.EXTRA_TITLE);
