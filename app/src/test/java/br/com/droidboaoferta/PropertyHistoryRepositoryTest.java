@@ -274,6 +274,7 @@ public class PropertyHistoryRepositoryTest {
         assertEquals(PropertyHistoryRepository.UNCHANGED,
                 repository.recordObservation(1, listing, 3, PropertyListingMetadata.empty()));
         repository.markUnavailable(1, listing, 4);
+        assertTrue(repository.isUnavailable(1, listing));
         assertTrue(new PropertyHistoryRepository(prefs).getForOffer(offer).isUnavailable());
         assertTrue(repository.getForOffer(offer).getPoints().isEmpty());
 
@@ -281,6 +282,7 @@ public class PropertyHistoryRepositoryTest {
         PropertyPageListing available = PropertyPageMonitor.resolveCurrentListing(listing, verified);
         repository.recordObservation(1, available, 5, verified);
         PropertyHistoryEntry rebuilt = new PropertyHistoryRepository(prefs).getForOffer(offer);
+        assertFalse(repository.isUnavailable(1, available));
         assertFalse(rebuilt.isUnavailable());
         assertFalse(rebuilt.isPendingValidation());
         assertFalse(rebuilt.hasPriceDrop());

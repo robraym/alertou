@@ -614,6 +614,17 @@ final class PropertyPageMonitor {
                 currentListing = listing;
             }
             if (currentListing == null) continue;
+            // Anúncio já confirmado indisponível na página individual continua
+            // aparecendo na busca do condomínio. Sem uma nova confirmação de que
+            // voltou, ele não pode gerar notificação: a lista esconde ofertas
+            // indisponíveis, e o usuário receberia um alerta sem item na tela.
+            if (requiresIdentity && !reusedVerifiedSnapshot
+                    && (metadata == null || !metadata.isVerifiedFor(listing.getId()))
+                    && historyRepository.isUnavailable(interest.getId(), listing)) {
+                noLongerEligibleOfferIds.add(
+                        "property|" + interest.getId() + "|" + listing.getId());
+                continue;
+            }
             matchesArea = currentListing.matchesArea(
                     interest.getMinimumArea(), interest.getMaximumArea());
             boolean eligible = currentListing.matches(interest.getMinimumArea(),

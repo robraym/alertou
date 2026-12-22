@@ -57,6 +57,7 @@ public class MainActivity extends AlertouActivity {
     static final String ACTION_PROPERTY_DISPLAY_SETTINGS_CHANGED =
             "br.com.droidboaoferta.PROPERTY_DISPLAY_SETTINGS_CHANGED";
     private final OfferSectionCache offerSectionCache = new OfferSectionCache();
+    private AppUpdateController appUpdateController;
     private String renderingSectionKey;
     private String renderingSectionFingerprint;
     private static final String OFFER_PREFS = "offer_preferences";
@@ -232,6 +233,9 @@ public class MainActivity extends AlertouActivity {
             }
         });
         findViewById(android.R.id.content).post(this::showBatteryNoticeIfNeeded);
+        // Atualização automática via GitHub Releases (padrão do Falaí), sem botão.
+        appUpdateController = new AppUpdateController(this);
+        appUpdateController.checkOnOpen();
         if (getIntent().getBooleanExtra(EXTRA_RESTORED_CONFIGURATION, false)) {
             restoredInitialDashboard = true;
             RestoredDashboardSnapshot.Snapshot snapshot = RestoredDashboardSnapshot.take();

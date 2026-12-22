@@ -244,6 +244,12 @@ final class PropertyHistoryRepository {
         return find(readEntries(), interestId, listing.getId(), listing.getUrl()) != null;
     }
 
+    /** True when the individual page already confirmed this listing unavailable. */
+    synchronized boolean isUnavailable(long interestId, PropertyPageListing listing) {
+        JSONObject item = find(readEntries(), interestId, listing.getId(), listing.getUrl());
+        return item != null && "unavailable".equals(item.optString("validation_status", ""));
+    }
+
     /**
      * A página resumida continua sendo conferida em toda consulta. Quando preço e metragem
      * são exatamente os já validados na página individual, é seguro reutilizar essa
